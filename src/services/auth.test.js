@@ -8,9 +8,9 @@ describe('normalizeRole', () => {
     ['admin', 'admin'],
     ['Administrateur', 'admin'],
     ['administrator', 'admin'],
-    ['owner', 'owner'],
-    ['Propriétaire', 'owner'],
-    ['proprietor', 'owner'],
+    ['owner', 'manager'],
+    ['Propriétaire', 'manager'],
+    ['proprietor', 'manager'],
     ['member', 'user'],
     ['', 'user'],
   ])('maps "%s" to the "%s" role', (input, expected) => {
@@ -20,19 +20,25 @@ describe('normalizeRole', () => {
 
 describe('getAuthSession', () => {
   it('normalizes a nested API response and reads the token and user role', () => {
-    expect(
-      getAuthSession({
-        data: {
-          access_token: 'access-123',
-          utilisateur: { id: 7, name: 'Aya', type: 'Propriétaire' },
+    const session = getAuthSession({
+      data: {
+        access_token: 'access-123',
+        utilisateur: {
+          id: 7,
+          name: 'Aya',
+          type: 'Propriétaire',
+          passwordHash: 'must-not-be-stored',
         },
-      }),
-    ).toEqual({
-      token: 'access-123',
-      user: { id: 7, name: 'Aya', type: 'Propriétaire', role: 'owner' },
-      role: 'owner',
-      destination: '/owner',
+      },
     });
+
+    expect(session).toEqual({
+      token: 'access-123',
+      user: { id: 7, name: 'Aya', type: 'Propriétaire', role: 'manager' },
+      role: 'manager',
+      destination: '/manager',
+    });
+    expect(session.user).not.toHaveProperty('passwordHash');
   });
 
   it('uses the top-level role when the response has no user role', () => {
@@ -57,7 +63,7 @@ describe('authenticate', () => {
     const credentials = { email: 'aya@example.com', password: 'secure-password' };
     const api = {
       login: vi.fn().mockResolvedValue({
-        data: { token: 'owner-token', user: { id: 7, name: 'Aya', role: 'owner' } },
+        data: { token: 'manager-token', user: { id: 7, name: 'Aya', role: 'manager' } },
       }),
     };
     const storage = createStorage();
@@ -67,13 +73,13 @@ describe('authenticate', () => {
 
     expect(api.login).toHaveBeenCalledOnce();
     expect(api.login).toHaveBeenCalledWith(credentials);
-    expect(storage.setItem).toHaveBeenCalledWith('accessToken', 'owner-token');
+    expect(storage.setItem).toHaveBeenCalledWith('accessToken', 'manager-token');
     expect(storage.setItem).toHaveBeenCalledWith(
       'toolshare:user',
-      JSON.stringify({ id: 7, name: 'Aya', role: 'owner' }),
+      JSON.stringify({ id: 7, name: 'Aya', role: 'manager' }),
     );
-    expect(redirectStorage.setItem).toHaveBeenCalledWith('toolshare:redirect', '/owner');
-    expect(session).toMatchObject({ role: 'owner', destination: '/owner' });
+    expect(redirectStorage.setItem).toHaveBeenCalledWith('toolshare:redirect', '/manager');
+    expect(session).toMatchObject({ role: 'manager', destination: '/manager' });
   });
 
   it('propagates API errors without persisting a session', async () => {
@@ -87,5 +93,21 @@ describe('authenticate', () => {
     ).rejects.toBe(error);
     expect(storage.setItem).not.toHaveBeenCalled();
     expect(redirectStorage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('does not persist a session when the API response has no token', async () => {
+    const storage = createStorage();
+
+    await expect(
+      authenticate(
+        {},
+        {
+          api: { login: vi.fn().mockResolvedValue({ data: { user: { firstName: 'Aya' } } }) },
+          storage,
+          redirectStorage: createStorage(),
+        }
+      )
+    ).rejects.toThrow('The authentication response did not include an access token.');
+    expect(storage.setItem).not.toHaveBeenCalled();
   });
 });

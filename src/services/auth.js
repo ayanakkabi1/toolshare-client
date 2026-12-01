@@ -2,14 +2,19 @@ import { authApi } from './api';
 
 export const roleDestinations = {
   admin: '/admin',
-  owner: '/owner',
+  manager: '/manager',
   user: '/dashboard',
 };
 
 export function normalizeRole(value = '') {
-  const normalized = String(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const normalized = String(value)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
   if (['admin', 'administrateur', 'administrator'].includes(normalized)) return 'admin';
-  if (['owner', 'proprietaire', 'proprietor'].includes(normalized)) return 'owner';
+  if (['manager', 'gestionnaire', 'owner', 'proprietaire', 'proprietor'].includes(normalized)) {
+    return 'manager';
+  }
   return 'user';
 }
 
@@ -37,12 +42,18 @@ export function getAuthSession(responseData) {
 
 export async function authenticate(
   credentials,
-  { api = authApi, storage = globalThis.localStorage, redirectStorage = globalThis.sessionStorage } = {},
+  {
+    api = authApi,
+    storage = globalThis.localStorage,
+    redirectStorage = globalThis.sessionStorage,
+  } = {}
 ) {
-  const { data } = await api.login(credentials);
-  const session = getAuthSession(data);
-
-  if (session.token) storage.setItem('accessToken', session.token);
+  const response = await api.login(credentials);
+  const session = getAuthSession(response);
+  if (typeof session.token !== 'string' || !session.token) {
+    throw new Error('The authentication response did not include an access token.');
+  }
+  storage.setItem('accessToken', session.token);
   storage.setItem('toolshare:user', JSON.stringify(session.user));
   redirectStorage.setItem('toolshare:redirect', session.destination);
 
