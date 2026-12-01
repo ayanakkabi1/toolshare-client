@@ -26,6 +26,7 @@ export function AuthProvider({ children }) {
     globalThis.localStorage?.removeItem('toolshare:user');
     globalThis.sessionStorage?.removeItem('toolshare:redirect');
     setUser(null);
+    setAccessDenied(false);
   }, []);
 
   const login = useCallback(async (credentials) => {
@@ -36,7 +37,6 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     clearSession();
-    globalThis.location.assign('/');
   }, [clearSession]);
 
   useEffect(() => {
@@ -53,8 +53,16 @@ export function AuthProvider({ children }) {
   const clearAccessDenied = useCallback(() => setAccessDenied(false), []);
 
   const value = useMemo(
-    () => ({ user, role: user?.role || null, login, logout, clearSession, accessDenied, clearAccessDenied }),
-    [user, login, logout, clearSession, accessDenied, clearAccessDenied],
+    () => ({
+      user,
+      role: user?.role || null,
+      login,
+      logout,
+      clearSession,
+      accessDenied,
+      clearAccessDenied,
+    }),
+    [user, login, logout, clearSession, accessDenied, clearAccessDenied]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
