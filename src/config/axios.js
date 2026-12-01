@@ -9,7 +9,8 @@ const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('accessToken');
+  const skipAuth = config.skipAuth === true;
+  const token = skipAuth ? null : localStorage.getItem('accessToken');
 
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -20,7 +21,17 @@ apiClient.interceptors.request.use((config) => {
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => Promise.reject(error)
+  (error) => {
+    if (error.response?.status === 401 && !error.config?.skipAuth) {
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('toolshare:user');
+      sessionStorage.removeItem('toolshare:redirect');
+      globalThis.dispatchEvent(new Event('toolshare:session-expired'));
+    } else if (error.response?.status === 403) {
+      globalThis.dispatchEvent(new Event('toolshare:access-forbidden'));
+    }
+    return Promise.reject(error);
+  }
 );
 
 export default apiClient;
