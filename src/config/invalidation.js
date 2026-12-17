@@ -1,8 +1,8 @@
 import { queryKeys } from './queryKeys';
 
 const resourceKeys = {
+  stores: queryKeys.stores.all,
   tools: queryKeys.tools.all,
-  categories: queryKeys.categories.all,
   reservations: queryKeys.reservations.all,
   users: queryKeys.users.all,
 };
