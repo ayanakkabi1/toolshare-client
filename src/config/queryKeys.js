@@ -7,10 +7,17 @@ const createResourceKeys = (resource) => ({
 });
 
 export const queryKeys = {
+  stores: createResourceKeys('stores'),
   tools: createResourceKeys('tools'),
-  categories: createResourceKeys('categories'),
-  reservations: createResourceKeys('reservations'),
-  users: createResourceKeys('users'),
+  reservations: {
+    ...createResourceKeys('reservations'),
+    movements: () => ['reservations', 'movements'],
+    overdue: () => ['reservations', 'overdue'],
+  },
+  users: {
+    ...createResourceKeys('users'),
+    managers: () => ['users', 'managers'],
+  },
 };
 
 export default queryKeys;
